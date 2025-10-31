@@ -175,3 +175,215 @@ pipe =
     |> List.get(1)
     |> Result.with_default("")
 
+# type annotations
+full_name : Str, Str -> Str
+full_name = |fst, lst|
+    "${fst} ${lst}"
+
+# type aliases
+Musician : { first_name : Str, last_name : Str }
+
+amy : Musician
+amy = { first_name: "Amy", last_name: "Lee" }
+
+# Type Parameters
+names_2 : List Str
+names_2 = ["abc"]
+
+# Wildcard types
+is_empty : List * -> Bool
+
+# Type variables
+reverse : List a -> List a
+
+# Tag Union Types
+color_from_str : Str -> [Red, Green, Yellow]
+
+# Opaque Types
+Username := Str
+
+from_str : Str -> Username
+from_str = |str|
+    @Username(str)
+
+to_str : Username -> Str
+to_str = |@Username(str)|
+    str
+
+# Integers
+# Frac & Int
+# U8 -> 0 to 255 -> 2^8
+# I8 -> -128 to 127
+# I16 : -32768 to 32767
+# ...etc
+
+# Fractions
+# F32 : 32 bit float
+# F64 : 64 bit floats
+# Dec : 128 fixed point numbers
+
+# Record default values
+table = |{ height: Str, width ?? Str, title ?? "default" }|
+    "something"
+
+# When Roc will crash
+# 1. Integer operation that over flow
+# 2. OOM
+# 3. Collection length > OS address space
+# Crashes are not recoverable, the platform decides what happens next
+
+# Crashing Roc
+crash_roc =
+    crash "TODO This will crash"
+# Do not use crash for error handling!
+
+# Testing
+pluralize_v2 = |singluar, plural, count|
+    count_str = Num.to_str(count)
+    if count == 1 then
+        "${count_str} ${singluar}"
+    else
+        "${count_str} ${plural}"
+
+expect pluralize_v2("cactus", "cacti", 1) == "1 cactus"
+expect
+    out = pluralize_v2("cactus", "cacti", 2)
+    out == "2 cacti"
+
+# expectations can be intended
+# Will only run when 'roc dev' or 'roc test'
+pluralize_v3 = |singluar, plural, count|
+    count_str = Num.to_str(count)
+    if count == 1 then
+        "${count_str} ${singluar}"
+    else
+        expect count > 0
+        "${count_str} ${plural}"
+
+# Modules
+# Each file is a module, different kind of module exist
+# * app - apps combined with a platform can be compiled into an executable
+# * module - provide types & function, can be imported by other modules
+# * package - collection of modules to share logic across apps & platforms
+# * platform - provides memory management & effects to interface with the outside world
+# * hosted - all types & functions provided by the platform
+
+# builtins != platform
+# builtins do not need to be imported
+
+# App Module Headers
+# these indicates an app module
+# app [main!] { pf: platform "https://..." }
+# # import Stdout from the platform
+# import pf.Stdout
+
+# imports can be aliases
+# import uuid.Generate as Uuid
+
+# imports can be scoped
+import pf.Stdout exposing [line!]
+
+# Package Modules
+# contain an index of modules included in the package
+# package [
+#     Parser,
+#     String,
+#     CSV,
+#     HTTP,
+#     Markdown,
+#     Xml,
+# ] {}
+# generate package docs using
+# roc docs /package/*.roc
+
+# package can be remote
+
+# importing files
+# could be json / or yaml
+import "test" as some_str : Str
+
+# Effecful Functions
+with_extension : Str -> Str
+with_extension = |filename|
+    "${filename}.roc"
+
+import pf.File
+
+read_file! : Str => Str
+read_file! = |path|
+    with_extension(path)
+    |> File.read_utf8!()
+    |> Result.with_default("")
+
+import pf.Stdout
+import pf.Stdin
+
+main_2! = |_args|
+    Stdout.line!("Type in somethind and press Enter:")?
+    input = Stdin.line!({})?
+    Stdout.line!("Your input was: ${input}")
+
+import pf.Arg exposing [Arg]
+main_3! : List Arg => Result {} [EndOfFile, StdinErr Stdin.IOErr, StdoutErr Stdout.IOErr]
+main_3! = |_args|
+    Stdout.line!("Type in somethind and press Enter:")?
+    input = Stdin.line!({})?
+    Stdout.line!("Your input was: ${input}")
+
+main_4! : _ => Result {} [Exit I32 Str]
+main_4! = |_args| Err(Exit(42, "An error happened!"))
+
+main_5! : _ => Result {} [Exit I32 Str]
+main_5! = |_args| Ok({})
+
+# Verify the defined error is actually possible
+# main! : List Arg => Result {} [Exit I32 Str]
+# main! = |_args|
+#     Stdout.line!("Type in something and press Enter:")?
+#     input = Stdin.line!({})?
+#     Stdout.line!("Your input was: ${input}")
+
+# map errors to error codes
+main_6! : List Arg => Result {} [Exit I32 Str]
+main_6! = |_args|
+    Result.map_err(
+        my_function!({}),
+        |err|
+            when err is
+                StdoutErr(_) -> Exit(1i32, "Error writing to stdout.")
+                StdinErr(_) -> Exit(2i32, "Error writing to stdin.")
+                EndOfFile -> Exit(3i32, "End of file reached."),
+    )
+
+my_function! : {} => Result {} [EndOfFile, StdinErr _, StdoutErr _]
+my_function! = |{}|
+    Stdout.line!("Type in something and press Enter:")?
+    input = Stdin.line!({})?
+    Stdout.line!("Your input was: ${input}")
+
+# Display Roc values
+inspect = |val|
+    Inspect.to_str(val)
+
+# return keyword
+early_return =
+    nested_fn =
+        if Bool.true then
+            return "test"
+        else
+            ""
+    nested_fn
+
+# Open Record & Closed Records
+full_name_open : { first_name : Str, last_name : Str }* -> Str
+full_name_open = |user|
+    "${user.first_name} ${user.last_name}"
+
+full_name_close : { first_name : Str, last_name : Str }{} -> Str
+full_name_close = |user|
+    "${user.first_name} ${user.last_name}"
+
+constrained : { url : Str }a -> { url : Str }a
+constrained = |record| { record & url: "https://${record.url}" }
+
+# Type Variables in Record Annotations
